@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Grazulex\AutoBuilder\Http\Middleware\AutoBuilderAuth;
+use Illuminate\Auth\GenericUser;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -26,12 +29,8 @@ it('allows authenticated users through', function () {
     $middleware = new AutoBuilderAuth;
     $request = Request::create('/autobuilder/api/flows', 'GET');
 
-    // Create a mock user
-    $user = new class
-    {
-        public int $id = 1;
-    };
-    $request->setUserResolver(fn (): object => $user);
+    $user = new GenericUser(['id' => 1]);
+    $request->setUserResolver(fn (): GenericUser => $user);
 
     $response = $middleware->handle($request, fn () => response()->json(['success' => true]));
 
@@ -44,11 +43,8 @@ it('allows super admins through', function () {
     $middleware = new AutoBuilderAuth;
     $request = Request::create('/autobuilder/api/flows', 'GET');
 
-    $user = new class
-    {
-        public int $id = 1;
-    };
-    $request->setUserResolver(fn (): object => $user);
+    $user = new GenericUser(['id' => 1]);
+    $request->setUserResolver(fn (): GenericUser => $user);
 
     // Define gate that would normally deny access
     Gate::define('access-autobuilder', fn (): false => false);
@@ -63,11 +59,8 @@ it('denies access when gate fails', function () {
     $request = Request::create('/autobuilder/api/flows', 'GET');
     $request->headers->set('Accept', 'application/json');
 
-    $user = new class
-    {
-        public int $id = 999;
-    };
-    $request->setUserResolver(fn (): object => $user);
+    $user = new GenericUser(['id' => 999]);
+    $request->setUserResolver(fn (): GenericUser => $user);
 
     // Define gate that denies access
     Gate::define('access-autobuilder', fn (): false => false);
@@ -81,11 +74,8 @@ it('allows access when gate passes', function () {
     $middleware = new AutoBuilderAuth;
     $request = Request::create('/autobuilder/api/flows', 'GET');
 
-    $user = new class
-    {
-        public int $id = 999;
-    };
-    $request->setUserResolver(fn (): object => $user);
+    $user = new GenericUser(['id' => 999]);
+    $request->setUserResolver(fn (): GenericUser => $user);
 
     // Define gate that allows access
     Gate::define('access-autobuilder', fn (): true => true);
@@ -101,13 +91,42 @@ it('skips gate check when gate is null', function () {
     $middleware = new AutoBuilderAuth;
     $request = Request::create('/autobuilder/api/flows', 'GET');
 
-    $user = new class
-    {
-        public int $id = 999;
-    };
-    $request->setUserResolver(fn (): object => $user);
+    $user = new GenericUser(['id' => 999]);
+    $request->setUserResolver(fn (): GenericUser => $user);
 
     $response = $middleware->handle($request, fn () => response()->json(['success' => true]));
 
     expect($response->getStatusCode())->toBe(200);
+});
+
+it('supports user models with a custom primary key in strict mode', function () {
+    config(['autobuilder.authorization.super_admins' => ['9b1d6c2e-0000-4000-8000-000000000001']]);
+
+    $user = new class extends AuthUser
+    {
+        protected $primaryKey = 'user_id';
+
+        protected $keyType = 'string';
+
+        public $incrementing = false;
+    };
+    $user->setRawAttributes(['user_id' => '9b1d6c2e-0000-4000-8000-000000000001'], true);
+    $user->exists = true;
+
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        $middleware = new AutoBuilderAuth;
+        $request = Request::create('/autobuilder/api/flows', 'GET');
+        $request->setUserResolver(fn (): AuthUser => $user);
+
+        // Gate would deny access: only the super admin check can let the user through
+        Gate::define('access-autobuilder', fn (): false => false);
+
+        $response = $middleware->handle($request, fn () => response()->json(['success' => true]));
+
+        expect($response->getStatusCode())->toBe(200);
+    } finally {
+        Model::preventAccessingMissingAttributes(false);
+    }
 });

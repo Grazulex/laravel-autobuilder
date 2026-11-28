@@ -29,7 +29,9 @@ class AutoBuilderAuth
 
         // Check super admin access
         $superAdmins = config('autobuilder.authorization.super_admins', []);
-        if (in_array($request->user()->id, $superAdmins)) {
+        // Resolve the identifier through the Authenticatable contract so custom
+        // primary keys (e.g. `user_id`, UUIDs) are respected.
+        if (in_array($request->user()->getAuthIdentifier(), $superAdmins)) {
             return $next($request);
         }
 
