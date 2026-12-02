@@ -7,6 +7,7 @@ namespace Grazulex\AutoBuilder\Http\Controllers;
 use Grazulex\AutoBuilder\Models\Flow;
 use Grazulex\AutoBuilder\Models\FlowRun;
 use Grazulex\AutoBuilder\Registry\BrickRegistry;
+use Grazulex\AutoBuilder\Support\AutoBuilderLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
@@ -92,9 +93,12 @@ class HealthController extends Controller
                 'message' => 'Database connection successful',
             ];
         } catch (\Exception $e) {
+            // This endpoint is public: keep the details (host, user, path) in the logs
+            AutoBuilderLogger::error('[AutoBuilder] Health check: database connection failed: '.$e->getMessage());
+
             return [
                 'status' => 'error',
-                'message' => 'Database connection failed: '.$e->getMessage(),
+                'message' => 'Database connection failed',
             ];
         }
     }
@@ -119,9 +123,11 @@ class HealthController extends Controller
                 'message' => 'Cache is working',
             ];
         } catch (\Exception $e) {
+            AutoBuilderLogger::error('[AutoBuilder] Health check: cache check failed: '.$e->getMessage());
+
             return [
                 'status' => 'error',
-                'message' => 'Cache check failed: '.$e->getMessage(),
+                'message' => 'Cache check failed',
             ];
         }
     }
@@ -152,9 +158,11 @@ class HealthController extends Controller
                 ],
             ];
         } catch (\Exception $e) {
+            AutoBuilderLogger::error('[AutoBuilder] Health check: brick registry check failed: '.$e->getMessage());
+
             return [
                 'status' => 'error',
-                'message' => 'Brick registry check failed: '.$e->getMessage(),
+                'message' => 'Brick registry check failed',
             ];
         }
     }
