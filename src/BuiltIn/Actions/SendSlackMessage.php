@@ -96,8 +96,7 @@ class SendSlackMessage extends Action
         }
 
         if ($useBlocks) {
-            $blocksJson = $this->resolveValue($this->config('blocks', '[]'), $context);
-            $blocks = json_decode($blocksJson, true);
+            $blocks = $this->decodeJsonTemplate($this->config('blocks', '[]'), $context);
             if ($blocks) {
                 $payload['blocks'] = $blocks;
             }

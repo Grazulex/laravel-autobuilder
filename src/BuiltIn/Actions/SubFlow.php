@@ -172,10 +172,10 @@ class SubFlow extends Action
     {
         return match ($mode) {
             'current' => $context->getPayload(),
-            'custom' => $this->parsePayload($this->resolveValue($this->config('custom_payload', '{}'), $context)),
+            'custom' => $this->parsePayload($this->resolveJsonTemplate($this->config('custom_payload', '{}'), $context)),
             'merge' => array_merge(
                 $context->getPayload(),
-                $this->parsePayload($this->resolveValue($this->config('merge_data', '{}'), $context))
+                $this->parsePayload($this->resolveJsonTemplate($this->config('merge_data', '{}'), $context))
             ),
             default => $context->getPayload(),
         };

@@ -82,7 +82,7 @@ class SetVariable extends Action
 
         if ($mode === 'single') {
             $name = $this->config('variable_name');
-            $value = $this->resolveValue($this->config('variable_value', ''), $context);
+            $value = $this->resolveVariableValue($this->config('variable_value', ''), $valueType, $context);
 
             $value = $this->castValue($value, $valueType);
             $context->set($name, $value);
@@ -92,7 +92,7 @@ class SetVariable extends Action
             $variables = $this->config('variables', []);
 
             foreach ($variables as $name => $value) {
-                $resolvedValue = $this->resolveValue($value, $context);
+                $resolvedValue = $this->resolveVariableValue($value, $valueType, $context);
                 $resolvedValue = $this->castValue($resolvedValue, $valueType);
                 $context->set($name, $resolvedValue);
             }
@@ -103,13 +103,26 @@ class SetVariable extends Action
         return $context;
     }
 
+    /**
+     * Resolve the variables of a value. A JSON value (JSON type, or a JSON
+     * object in auto mode) is rendered with JSON-encoded variables.
+     */
+    private function resolveVariableValue(mixed $value, string $type, FlowContext $context): mixed
+    {
+        if ($type === 'json' || ($type === 'auto' && is_string($value) && preg_match('/^\s*\{\s*"/', $value) === 1)) {
+            return $this->resolveJsonTemplate($value, $context);
+        }
+
+        return $this->resolveValue($value, $context);
+    }
+
     private function castValue(mixed $value, string $type): mixed
     {
         return match ($type) {
             'integer' => (int) $value,
             'float' => (float) $value,
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-            'json' => json_decode($value, true) ?? $value,
+            'json' => is_string($value) ? (json_decode($value, true) ?? $value) : $value,
             'string' => (string) $value,
             default => $this->autoDetect($value),
         };

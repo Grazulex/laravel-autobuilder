@@ -58,8 +58,174 @@ trait RendersVariables
             'sort' => is_array($value) ? tap($value, fn (&$v) => sort($v)) : $value,
             'unique' => is_array($value) ? array_unique($value) : $value,
             'default' => $value ?: '',
+            'raw' => $value,
             default => $value,
         };
+    }
+
+    /**
+     * Render a template whose result is a JSON document
+     *
+     * Values are encoded for the place they are inserted in, so data coming
+     * from a trigger cannot add keys or break the document:
+     * - inside a JSON string ("{{ name }}"), the value is escaped as string content;
+     * - elsewhere, numbers, booleans and null are inserted as JSON literals, any
+     *   other value as a JSON string, array or object.
+     * The json filter ({{ order | json }}) and the raw filter insert the value
+     * as is outside a JSON string.
+     */
+    protected function renderJson(string $template, FlowContext $context): string
+    {
+        $inString = false;
+        $scanned = 0;
+
+        return (string) preg_replace_callback(
+            '/\{\{\s*(.+?)\s*\}\}/',
+            function (array $matches) use ($template, $context, &$inString, &$scanned): string {
+                [$placeholder, $offset] = $matches[0];
+
+                $inString = $this->isInsideJsonString($template, $scanned, $offset, $inString);
+                $scanned = $offset + strlen($placeholder);
+
+                [$value, $filter] = $this->evaluateExpression(trim($matches[1][0]), $context);
+
+                if ($filter === 'raw') {
+                    return $this->stringifyValue($value);
+                }
+
+                if ($inString) {
+                    return substr($this->encodeJson($this->stringifyValue($value)), 1, -1);
+                }
+
+                if ($filter === 'json') {
+                    return $this->stringifyValue($value);
+                }
+
+                return $this->toJsonLiteral($value);
+            },
+            $template,
+            -1,
+            $count,
+            PREG_OFFSET_CAPTURE
+        );
+    }
+
+    /**
+     * Resolve a configuration value that holds a JSON template
+     *
+     * A value made of a single variable ({{ payload }}) keeps returning that
+     * variable as is; any other string is rendered with renderJson().
+     */
+    protected function resolveJsonTemplate(mixed $template, FlowContext $context): mixed
+    {
+        if (is_string($template) && preg_match('/^\{\{\s*[^{}]+?\s*\}\}$/', $template) !== 1) {
+            return $this->renderJson($template, $context);
+        }
+
+        return $this->resolveValue($template, $context);
+    }
+
+    /**
+     * Decode a JSON template into an array, after rendering its variables safely
+     */
+    protected function decodeJsonTemplate(mixed $template, FlowContext $context): array
+    {
+        $resolved = $this->resolveJsonTemplate($template, $context);
+
+        if (is_array($resolved)) {
+            return $resolved;
+        }
+
+        if (! is_string($resolved)) {
+            return [];
+        }
+
+        $decoded = json_decode($resolved, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * Evaluate a template expression, with its optional filter
+     *
+     * @return array{0: mixed, 1: ?string} The value and the filter name
+     */
+    protected function evaluateExpression(string $expression, FlowContext $context): array
+    {
+        if (str_contains($expression, '|')) {
+            [$key, $filter] = array_map(trim(...), explode('|', $expression, 2));
+
+            return [$this->applyFilter($context->get($key, ''), $filter), $filter];
+        }
+
+        return [$context->get($expression, ''), null];
+    }
+
+    /**
+     * Convert a value to the string inserted in a template
+     */
+    protected function stringifyValue(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => $value,
+            $value === null => '',
+            is_bool($value) => $value ? '1' : '',
+            is_int($value), is_float($value) => (string) $value,
+            $value instanceof \Stringable => (string) $value,
+            default => $this->encodeJson($value),
+        };
+    }
+
+    /**
+     * Encode a value as a JSON literal, for insertion outside a JSON string
+     */
+    protected function toJsonLiteral(mixed $value): string
+    {
+        if ($value instanceof \Stringable && ! $value instanceof \JsonSerializable) {
+            $value = (string) $value;
+        }
+
+        if (is_string($value)) {
+            $trimmed = trim($value);
+
+            // Keep numbers and JSON keywords unquoted, as before
+            if (in_array($trimmed, ['true', 'false', 'null'], true)
+                || preg_match('/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/', $trimmed) === 1) {
+                return $trimmed;
+            }
+        }
+
+        return $this->encodeJson($value);
+    }
+
+    protected function encodeJson(mixed $value): string
+    {
+        $json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return $json === false ? 'null' : $json;
+    }
+
+    /**
+     * Whether the position $to of a JSON template is inside a string literal,
+     * scanning from $from where the state was $inString
+     */
+    protected function isInsideJsonString(string $template, int $from, int $to, bool $inString): bool
+    {
+        for ($i = $from; $i < $to; $i++) {
+            $char = $template[$i];
+
+            if ($inString && $char === '\\') {
+                $i++;
+
+                continue;
+            }
+
+            if ($char === '"') {
+                $inString = ! $inString;
+            }
+        }
+
+        return $inString;
     }
 
     /**

@@ -56,7 +56,6 @@ class DispatchEvent extends Action
     public function handle(FlowContext $context): FlowContext
     {
         $eventClass = $this->config('event_class');
-        $dataJson = $this->resolveValue($this->config('data', '{}'), $context);
         $storeResult = $this->config('store_result');
 
         if (! class_exists($eventClass)) {
@@ -65,7 +64,7 @@ class DispatchEvent extends Action
             return $context;
         }
 
-        $data = json_decode($dataJson, true) ?: [];
+        $data = $this->decodeJsonTemplate($this->config('data', '{}'), $context);
         $data['flow_context'] = $context->all();
 
         $event = new $eventClass($data);

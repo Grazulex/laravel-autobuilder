@@ -104,7 +104,6 @@ class CallWebhook extends Action
         $url = $this->resolveValue($this->config('url'), $context);
         $method = $this->config('method', 'POST');
         $headers = $this->config('headers', []);
-        $bodyJson = $this->resolveValue($this->config('body', '{}'), $context);
 
         // Handle JSON string from frontend
         if (is_string($headers)) {
@@ -128,7 +127,7 @@ class CallWebhook extends Action
             $http = $http->retry($retryTimes, 100);
         }
 
-        $body = json_decode($bodyJson, true) ?: [];
+        $body = $this->decodeJsonTemplate($this->config('body', '{}'), $context);
 
         $response = match ($method) {
             'GET' => $http->get($url),

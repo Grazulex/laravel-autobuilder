@@ -72,7 +72,6 @@ class SendNotification extends Action
         $notificationClass = $this->config('notification_class');
         $notifiableField = $this->config('notifiable_field', 'user');
         $channels = $this->config('channels', ['mail']);
-        $dataJson = $this->resolveValue($this->config('data', '{}'), $context);
 
         $notifiable = $context->get($notifiableField);
 
@@ -88,7 +87,7 @@ class SendNotification extends Action
             return $context;
         }
 
-        $data = json_decode($dataJson, true) ?: [];
+        $data = $this->decodeJsonTemplate($this->config('data', '{}'), $context);
         $data['context'] = $context->all();
 
         $notification = new $notificationClass($data);
