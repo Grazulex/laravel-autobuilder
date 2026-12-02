@@ -64,6 +64,29 @@ trait RendersVariables
     }
 
     /**
+     * Render a template whose result is HTML or XML
+     *
+     * Values are HTML-escaped, so data coming from a trigger cannot add markup
+     * or scripts. Use the raw filter to insert a trusted value as is:
+     * {{ snippet | raw }}
+     */
+    protected function renderHtml(string $template, FlowContext $context): string
+    {
+        return (string) preg_replace_callback(
+            '/\{\{\s*(.+?)\s*\}\}/',
+            function (array $matches) use ($context): string {
+                [$value, $filter] = $this->evaluateExpression(trim($matches[1]), $context);
+                $string = $this->stringifyValue($value);
+
+                return $filter === 'raw'
+                    ? $string
+                    : htmlspecialchars($string, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            },
+            $template
+        );
+    }
+
+    /**
      * Render a template whose result is a JSON document
      *
      * Values are encoded for the place they are inserted in, so data coming

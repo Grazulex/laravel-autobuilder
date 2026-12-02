@@ -68,7 +68,7 @@ class WebhookAnswer extends Action
     {
         $statusCode = (int) $this->config('status_code', 200);
         $contentType = $this->config('content_type', 'application/json');
-        $body = $this->resolveValue($this->config('response_body', ''), $context);
+        $body = $this->renderBody((string) $this->config('response_body', ''), (string) $contentType, $context);
         $headers = $this->config('response_headers', []);
 
         $context->setWebhookResponse($statusCode, $contentType, $body, $headers);
@@ -76,5 +76,24 @@ class WebhookAnswer extends Action
         $context->info("Webhook response set: HTTP {$statusCode} ({$contentType})");
 
         return $context;
+    }
+
+    /**
+     * Render the response body for its content type: variables are HTML-escaped
+     * in HTML and XML bodies, and JSON-encoded in JSON bodies.
+     */
+    protected function renderBody(string $template, string $contentType, FlowContext $context): string
+    {
+        $type = strtolower($contentType);
+
+        if (str_contains($type, 'html') || str_contains($type, 'xml')) {
+            return $this->renderHtml($template, $context);
+        }
+
+        $body = str_contains($type, 'json')
+            ? $this->resolveJsonTemplate($template, $context)
+            : $this->resolveValue($template, $context);
+
+        return is_string($body) ? $body : $this->encodeJson($body);
     }
 }
