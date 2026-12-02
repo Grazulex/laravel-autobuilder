@@ -61,7 +61,8 @@ return [
         'conditions' => true,
         'actions' => true,
 
-        // Disable specific bricks
+        // Disable specific bricks (built-in or custom): they are hidden from
+        // the editor and any flow node using them fails instead of running
         'disabled' => [
             // 'Grazulex\\AutoBuilder\\BuiltIn\\Actions\\ExecuteCode',
         ],

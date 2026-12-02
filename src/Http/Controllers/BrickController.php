@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Grazulex\AutoBuilder\Http\Controllers;
 
+use Grazulex\AutoBuilder\Exceptions\BrickException;
 use Grazulex\AutoBuilder\Registry\BrickRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,11 +49,11 @@ class BrickController extends Controller
 
     public function schema(string $brick): JsonResponse
     {
-        if (! class_exists($brick)) {
+        try {
+            $instance = $this->registry->resolve($brick);
+        } catch (BrickException) {
             abort(404, 'Brick not found');
         }
-
-        $instance = $this->registry->resolve($brick);
 
         return response()->json([
             'data' => $instance->toArray(),

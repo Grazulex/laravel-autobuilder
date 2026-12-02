@@ -117,17 +117,20 @@ class BrickRegistry
 
             $class = $namespace.'\\'.$relativePath;
 
-            if (class_exists($class)) {
-                $disabled = config('autobuilder.built_in.disabled', []);
-                if (! in_array($class, $disabled)) {
-                    $this->register($class);
-                }
+            if (class_exists($class) && ! $this->isDisabled($class)) {
+                $this->register($class);
             }
         }
     }
 
     /**
      * Resolve a brick instance
+     *
+     * Only concrete Brick subclasses that are not listed in
+     * autobuilder.built_in.disabled can be resolved: the class name comes from
+     * the flow definition, so it must never instantiate an arbitrary class.
+     *
+     * @throws BrickException When the class does not exist, is not a brick or is disabled
      */
     public function resolve(string $class, array $config = []): Brick
     {
@@ -135,7 +138,37 @@ class BrickRegistry
             throw new BrickException("Brick class not found: {$class}");
         }
 
+        $reflection = new ReflectionClass($class);
+
+        if (! $reflection->isSubclassOf(Brick::class) || ! $reflection->isInstantiable()) {
+            throw new BrickException("Class is not a brick: {$class}");
+        }
+
+        // Canonical name: PHP class names are case-insensitive
+        $class = $reflection->getName();
+
+        if ($this->isDisabled($class)) {
+            throw new BrickException("Brick is disabled: {$class}");
+        }
+
+        /** @var Brick */
         return new $class($config);
+    }
+
+    /**
+     * Whether a brick class is listed in autobuilder.built_in.disabled
+     */
+    public function isDisabled(string $class): bool
+    {
+        $class = ltrim($class, '\\');
+
+        foreach ((array) config('autobuilder.built_in.disabled', []) as $disabled) {
+            if (is_string($disabled) && strcasecmp(ltrim($disabled, '\\'), $class) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
