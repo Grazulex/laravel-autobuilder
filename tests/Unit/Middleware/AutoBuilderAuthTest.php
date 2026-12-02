@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 beforeEach(function () {
     config(['autobuilder.authorization.gate' => 'access-autobuilder']);
@@ -25,7 +26,50 @@ it('rejects unauthenticated users with JSON response', function () {
         ->and(json_decode($response->getContent(), true))->toHaveKey('message', 'Unauthenticated.');
 });
 
-it('allows authenticated users through', function () {
+it('denies authenticated users when the gate is not defined', function () {
+    $middleware = new AutoBuilderAuth;
+    $request = Request::create('/autobuilder/api/flows', 'GET');
+    $request->headers->set('Accept', 'application/json');
+
+    $user = new GenericUser(['id' => 1]);
+    $request->setUserResolver(fn (): GenericUser => $user);
+
+    $response = $middleware->handle($request, fn () => response()->json(['success' => true]));
+
+    expect(Gate::has('access-autobuilder'))->toBeFalse()
+        ->and($response->getStatusCode())->toBe(403);
+});
+
+it('denies authenticated users when the gate is not defined, in production', function () {
+    app()->detectEnvironment(fn (): string => 'production');
+
+    $middleware = new AutoBuilderAuth;
+    $request = Request::create('/autobuilder/api/flows', 'GET');
+
+    $user = new GenericUser(['id' => 1]);
+    $request->setUserResolver(fn (): GenericUser => $user);
+
+    expect(fn () => $middleware->handle($request, fn () => response()->json(['success' => true])))
+        ->toThrow(HttpException::class, 'Unauthorized to access AutoBuilder.');
+});
+
+it('allows authenticated users through on the local environment when the gate is not defined', function () {
+    app()->detectEnvironment(fn (): string => 'local');
+
+    $middleware = new AutoBuilderAuth;
+    $request = Request::create('/autobuilder/api/flows', 'GET');
+
+    $user = new GenericUser(['id' => 1]);
+    $request->setUserResolver(fn (): GenericUser => $user);
+
+    $response = $middleware->handle($request, fn () => response()->json(['success' => true]));
+
+    expect($response->getStatusCode())->toBe(200);
+});
+
+it('lets super admins in when the gate is not defined', function () {
+    config(['autobuilder.authorization.super_admins' => [1]]);
+
     $middleware = new AutoBuilderAuth;
     $request = Request::create('/autobuilder/api/flows', 'GET');
 

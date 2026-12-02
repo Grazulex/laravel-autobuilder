@@ -241,9 +241,20 @@ class SendSlackMessage extends Action
 
 ## Security
 
+Anyone who can edit flows can read, change and delete any model, call any URL from your server and dispatch any job: give access to trusted users only.
+
+Define the `access-autobuilder` gate, for example in `AppServiceProvider::boot()`:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('access-autobuilder', fn ($user) => $user->is_admin);
+```
+
+While this gate is not defined, AutoBuilder is only open to authenticated users on the `local` environment; elsewhere it answers 403, except for the user IDs listed in `authorization.super_admins`. Setting `authorization.gate` to `null` opens it to every authenticated user.
+
 - Webhook endpoints validate signatures via `X-Webhook-Secret` header
 - Custom code execution can be disabled in config
-- Authorization gate: `access-autobuilder`
 
 ---
 
