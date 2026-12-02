@@ -70,7 +70,6 @@ class DispatchJob extends Action
     public function handle(FlowContext $context): FlowContext
     {
         $jobClass = $this->config('job_class');
-        $dataJson = $this->resolveValue($this->config('data', '{}'), $context);
         $queue = $this->config('queue');
         $connection = $this->config('connection');
         $delay = (int) $this->config('delay', 0);
@@ -82,7 +81,7 @@ class DispatchJob extends Action
             return $context;
         }
 
-        $data = json_decode($dataJson, true) ?: [];
+        $data = $this->decodeJsonTemplate($this->config('data', '{}'), $context);
         $data['flow_context'] = $context->all();
 
         $job = new $jobClass($data);

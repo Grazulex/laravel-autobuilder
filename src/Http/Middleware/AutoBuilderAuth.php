@@ -37,7 +37,7 @@ class AutoBuilderAuth
 
         // Check gate authorization
         $gate = config('autobuilder.authorization.gate');
-        if ($gate && Gate::has($gate) && Gate::forUser($request->user())->denies($gate)) {
+        if ($gate && ! $this->passesGate($request, (string) $gate)) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Unauthorized.'], 403);
             }
@@ -46,5 +46,21 @@ class AutoBuilderAuth
         }
 
         return $next($request);
+    }
+
+    /**
+     * Whether the user passes the configured gate.
+     *
+     * A gate the application has not defined only lets users in on the local
+     * environment: anywhere else, access must be granted explicitly by defining
+     * the gate, listing super admins, or setting the gate to null.
+     */
+    protected function passesGate(Request $request, string $gate): bool
+    {
+        if (! Gate::has($gate)) {
+            return app()->environment('local');
+        }
+
+        return Gate::forUser($request->user())->allows($gate);
     }
 }

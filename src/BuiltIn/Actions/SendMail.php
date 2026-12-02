@@ -95,7 +95,10 @@ class SendMail extends Action
         $to = $this->resolveValue($this->config('to'), $context);
         $subject = $this->resolveValue($this->config('subject'), $context);
         $contentType = $this->config('content_type', 'markdown');
-        $body = $this->resolveValue($this->config('body', ''), $context);
+        // Every content type but plain text is sent as HTML: escape the variables
+        $body = $contentType === 'text'
+            ? $this->resolveValue($this->config('body', ''), $context)
+            : $this->renderHtml((string) $this->config('body', ''), $context);
         $fromAddress = $this->config('from_address');
         $fromName = $this->config('from_name');
         $cc = $this->resolveValue($this->config('cc', ''), $context);

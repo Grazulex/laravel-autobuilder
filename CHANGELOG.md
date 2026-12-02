@@ -16,6 +16,21 @@ All notable changes to this project will be documented in this file.
 - Flows in Sync mode, and every flow when `autobuilder.execution.async` is `false`, were silently skipped when fired by an event-based trigger (model, login, logout, event, failed job): nothing ran and nothing was queued. They now run immediately. Queued flows run in the new `RunFlowJob`. (#70)
 - Trigger registration no longer breaks every request when the database or the cache store is unavailable, or when the AutoBuilder tables are not migrated yet: a warning is logged and triggers are skipped for that request. (#47)
 
+## [v1.10.0] - 2026-12-02
+
+### Security
+
+- Access is denied when the `access-autobuilder` gate is not defined, except on the `local` environment and for `super_admins` (before, every authenticated user got in). See [GHSA-42fc-j7w7-gv75](https://github.com/Grazulex/laravel-autobuilder/security/advisories/GHSA-42fc-j7w7-gv75).
+- Only enabled `Brick` subclasses are resolved from flow definitions; `built_in.disabled` is enforced at run time, case-insensitively. See [GHSA-c97v-3397-qr58](https://github.com/Grazulex/laravel-autobuilder/security/advisories/GHSA-c97v-3397-qr58).
+- Variables are JSON-encoded in JSON templates and HTML-escaped in HTML/XML webhook answers and HTML/Markdown mails; use `| raw` (or `| json`) to insert a trusted value as is. See [GHSA-mh8m-mm9m-mmc9](https://github.com/Grazulex/laravel-autobuilder/security/advisories/GHSA-mh8m-mm9m-mmc9).
+- `/health/detailed` returns a generic error message; details go to the log.
+
+### Upgrade notes
+
+- Define `Gate::define(access-autobuilder, ...)`, list `authorization.super_admins`, or set `authorization.gate` to `null` to keep giving access to every authenticated user.
+- A flow that uses a disabled brick now fails instead of running; the `disabled` list also applies to custom bricks.
+- Outside a JSON string, a non-numeric string is now quoted, a boolean becomes `true`/`false` and a missing variable becomes `""`.
+
 ## [v1.5.1] - 2026-10-24
 
 ### Fixed

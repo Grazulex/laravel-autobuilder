@@ -19,9 +19,20 @@ return [
     |--------------------------------------------------------------------------
     | Authorization
     |--------------------------------------------------------------------------
+    |
+    | Flow editors can read and change any model, call any URL and dispatch
+    | jobs: only trusted users should get in. Define the gate in your app,
+    | e.g. in AppServiceProvider::boot():
+    |
+    |     Gate::define('access-autobuilder', fn ($user) => $user->is_admin);
+    |
+    | While the gate is not defined, only the local environment lets
+    | authenticated users in. Set 'gate' to null to let every authenticated
+    | user in, on every environment.
+    |
     */
     'authorization' => [
-        'gate' => 'access-autobuilder', // Set to null to disable
+        'gate' => 'access-autobuilder',
         'super_admins' => [], // User IDs with full access
     ],
 
@@ -50,7 +61,8 @@ return [
         'conditions' => true,
         'actions' => true,
 
-        // Disable specific bricks
+        // Disable specific bricks (built-in or custom): they are hidden from
+        // the editor and any flow node using them fails instead of running
         'disabled' => [
             // 'Grazulex\\AutoBuilder\\BuiltIn\\Actions\\ExecuteCode',
         ],

@@ -150,7 +150,14 @@ Use Blade-like syntax to reference data in your flows:
 {{ items | count }}      - Get collection count
 ```
 
-**Available filters:** `upper`, `lower`, `ucfirst`, `json`, `date`, `datetime`, `count`
+**Available filters:** `upper`, `lower`, `ucfirst`, `json`, `date`, `datetime`, `count`, `raw`
+
+Variables are encoded for where they end up, so data coming from a trigger (webhook body, model attributes...) cannot change the structure of what a flow sends:
+
+- **JSON templates** (Call Webhook body, job/event/notification data, sub-flow payloads, Slack blocks, JSON variables, JSON webhook answers): a variable inside a JSON string is escaped as string content; elsewhere numbers, booleans and null are inserted as is and other values are JSON-encoded. `{{ order | json }}` inserts a JSON value.
+- **HTML bodies** (HTML or Markdown emails, HTML or XML webhook answers): variables are HTML-escaped.
+
+Use `{{ value | raw }}` to insert a trusted value without encoding.
 
 ---
 
@@ -241,9 +248,20 @@ class SendSlackMessage extends Action
 
 ## Security
 
+Anyone who can edit flows can read, change and delete any model, call any URL from your server and dispatch any job: give access to trusted users only.
+
+Define the `access-autobuilder` gate, for example in `AppServiceProvider::boot()`:
+
+```php
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('access-autobuilder', fn ($user) => $user->is_admin);
+```
+
+While this gate is not defined, AutoBuilder is only open to authenticated users on the `local` environment; elsewhere it answers 403, except for the user IDs listed in `authorization.super_admins`. Setting `authorization.gate` to `null` opens it to every authenticated user.
+
 - Webhook endpoints validate signatures via `X-Webhook-Secret` header
 - Custom code execution can be disabled in config
-- Authorization gate: `access-autobuilder`
 
 ---
 
